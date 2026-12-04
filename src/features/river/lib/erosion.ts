@@ -2,6 +2,7 @@ import type { Landscape } from "../../../shared/document";
 export function erode(state: Landscape, resistance: number[], dt: number): Landscape {
   const bed = [...state.bed];
   const sediment = [...state.sediment];
+  const plants = [...state.plants];
   for (let index = 0; index < bed.length; index++) {
     const capacity = state.flow[index] * 0.8;
     const difference = capacity - sediment[index];
@@ -9,11 +10,15 @@ export function erode(state: Landscape, resistance: number[], dt: number): Lands
       const amount = Math.min(bed[index], difference * dt * 0.24 * resistance[index]);
       bed[index] -= amount;
       sediment[index] += amount;
+      // 浅根草随表土一起被冲走：床面每蚀深 0.12，覆盖度相应退化
+      if (plants[index] > 0) {
+        plants[index] = Math.max(0, plants[index] - amount / 0.12);
+      }
     } else {
       const amount = Math.min(sediment[index], -difference * dt * 0.48);
       bed[index] += amount;
       sediment[index] -= amount;
     }
   }
-  return { ...state, bed, sediment };
+  return { ...state, bed, sediment, plants };
 }

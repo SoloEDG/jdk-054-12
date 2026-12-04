@@ -1,6 +1,6 @@
 import type { Experiment } from "../../../shared/document";
 export function exportRun(run: Experiment) {
-  const blob = new Blob([JSON.stringify({ version: 1, ...run })], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ version: 2, ...run })], { type: "application/json" });
   const href = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = href;

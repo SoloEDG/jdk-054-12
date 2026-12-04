@@ -4,11 +4,11 @@ import { TerrainCanvas, TerrainPanel } from "../features/terrain";
 import { RainfallPanel } from "../features/rainfall";
 import { RiverPanel } from "../features/river";
 import { VegetationPanel } from "../features/vegetation";
-import { ReplayPanel } from "../features/replay";
+import { EventLog, ReplayPanel } from "../features/replay";
 import { useExperiment } from "./useExperiment";
 export function Workspace() {
   const experiment = useExperiment();
-  const [tool, setTool] = useState<Brush>("raise");
+  const [tool, setTool] = useState<Brush>("plant");
   const [radius, setRadius] = useState(5);
   const [layer, setLayer] = useState("water");
   const [compare, setCompare] = useState(false);
@@ -20,7 +20,7 @@ export function Workspace() {
         <div>
           <span className="eyebrow">LANDSCAPE LAB</span>
           <h1>
-            山河之间 <span>地貌侵蚀实验沙盘</span>
+            山河之间 <span>根系–含水耦合失稳实验沙盘</span>
           </h1>
         </div>
         <div className="actions">
@@ -49,7 +49,12 @@ export function Workspace() {
             reset={experiment.fresh}
           />
           <RainfallPanel weather={experiment.weather} update={experiment.setWeather} />
-          <VegetationPanel state={state} tool={tool} choose={setTool} />
+          <VegetationPanel
+            state={state}
+            tool={tool}
+            choose={setTool}
+            applyPreset={experiment.applyPreset}
+          />
         </aside>
         <div className="landscape-center">
           <div className="canvas-heading">
@@ -69,7 +74,9 @@ export function Workspace() {
               />
               <figcaption>
                 当前实验 ·{" "}
-                {state.time === 0 ? "拖动塑形或种植，准备好后开始降雨" : "蓝色为水流，深绿为植被"}
+                {state.time === 0
+                  ? "拖动塑形或种植，准备好后开始降雨"
+                  : "圆圈为根盘（颜色表示安全度），棕色块为倒伏根盘"}
               </figcaption>
             </figure>
             {compare && oldFrame && (
@@ -91,6 +98,7 @@ export function Workspace() {
             reset={experiment.reset}
             compare={() => setCompare((value) => !value)}
           />
+          <EventLog frames={frames} cursor={cursor} seek={experiment.seek} />
         </div>
         <aside>
           <RiverPanel state={state} initial={initial} layer={layer} setLayer={setLayer} />
@@ -107,7 +115,7 @@ export function Workspace() {
               </div>
               <div>
                 <dt>模式</dt>
-                <dd>水沙守恒教学模型</dd>
+                <dd>根土含水耦合 · 水沙守恒</dd>
               </div>
             </dl>
           </section>

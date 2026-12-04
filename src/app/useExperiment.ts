@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import type { Brush, Experiment, Landscape, Weather } from "../shared/document";
 import { copyLandscape } from "../shared/grid";
-import { initialLandscape, sculpt } from "../features/terrain";
+import { applyDeepPreset, applyGrassPreset, initialLandscape, sculpt } from "../features/terrain";
 import { addRain } from "../features/rainfall";
-import { erode, transport } from "../features/river";
-import { vegetationResistance } from "../features/vegetation";
+import { driftLogs, erode, transport } from "../features/river";
+import {
+  evaluateUproot,
+  updateMoisture,
+  vegetationResistance,
+} from "../features/vegetation";
 import { appendFrame, replayFrame } from "../features/replay";
+const DT = 0.4;
 export function useExperiment() {
   const [initial, setInitial] = useState(initialLandscape);
   const [frames, setFrames] = useState<Landscape[]>(() => [copyLandscape(initial)]);
@@ -15,10 +20,15 @@ export function useExperiment() {
   const [saved, setSaved] = useState<Experiment>();
   const current = useRef(frames[0]);
   function step() {
-    let next = addRain(current.current, weather, 0.4);
-    next = transport(next, 0.4);
-    next = erode(next, vegetationResistance(next), 0.4);
-    next = { ...next, time: next.time + 0.4 };
+    // 降雨与冠层截雨 → 含水/根土结合演化 → 径流输移（沿既有阻塞分流）→
+    // 失稳拔起评估（新根盘先落入原坑挡水）→ 倒木漂移与河槽阻塞更新 → 床面侵蚀
+    let next = addRain(current.current, weather, DT);
+    next = updateMoisture(next, DT);
+    next = transport(next, DT);
+    next = evaluateUproot(next, DT);
+    next = driftLogs(next, DT);
+    next = erode(next, vegetationResistance(next), DT);
+    next = { ...next, time: next.time + DT };
     current.current = next;
     setFrames((previous) => {
       const updated = appendFrame(previous, next);
@@ -30,6 +40,7 @@ export function useExperiment() {
     if (!running) return;
     const timer = setInterval(step, 90);
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, weather]);
   function reset(base = initial) {
     setRunning(false);
@@ -40,6 +51,14 @@ export function useExperiment() {
   function paint(x: number, y: number, radius: number, tool: Brush) {
     if (running || current.current.time > 0) return;
     const next = sculpt(current.current, x, y, radius, 0.25, tool);
+    current.current = next;
+    setInitial(copyLandscape(next));
+    setFrames([next]);
+  }
+  function applyPreset(kind: "grass" | "deep") {
+    if (running || current.current.time > 0) return;
+    const next =
+      kind === "grass" ? applyGrassPreset(current.current) : applyDeepPreset(current.current);
     current.current = next;
     setInitial(copyLandscape(next));
     setFrames([next]);
@@ -56,6 +75,7 @@ export function useExperiment() {
     step,
     setWeather,
     paint,
+    applyPreset,
     seek: (index: number) => {
       setRunning(false);
       setCursor(index);
